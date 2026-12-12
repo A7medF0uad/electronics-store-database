@@ -118,6 +118,7 @@ The last section of the script contains 11 tests. Each one must be **rejected**,
 ```
 . 
 ├── README.md
+├── LICENSE
 ├── db/
 |    ├── sample_data.sql
 |    ├── sample_data.sql
