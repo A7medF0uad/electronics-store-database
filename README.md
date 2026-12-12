@@ -15,7 +15,7 @@ The design enforces its own business rules with constraints, triggers, and a tra
 
 ## Schema
 
-<img src="docs/schema-diagram.png" alt="Database Schema" width="1200">
+<img src="docs/schema_diagram.png" alt="Database Schema" width="1200">
 
 ### Relationship types
 
@@ -123,7 +123,7 @@ The last section of the script contains 11 tests. Each one must be **rejected**,
 ├── Integrity test.sql
 ├── operations.sql             
 ├── report.sql                  
-└── docs/schema-diagram.png 
+└── docs/schema_diagram.png 
 ```
 
 ## Tech
