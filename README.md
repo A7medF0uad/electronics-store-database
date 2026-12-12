@@ -123,7 +123,7 @@ The last section of the script contains 11 tests. Each one must be **rejected**,
 ├── Integrity test.sql
 ├── operations.sql             
 ├── report.sql                  
-└── docs/schema_diagram.png 
+└── EDR/schema_diagram.png 
 ```
 
 ## Tech
