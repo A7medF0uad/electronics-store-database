@@ -116,12 +116,14 @@ The last section of the script contains 11 tests. Each one must be **rejected**,
 ## Repository structure
 
 ```
-.
-├── electronics.sql             # schema, triggers, procedure, sample data, integrity tests
+. 
 ├── README.md
-├── TODO: operations.sql        # everyday operations as transactions (if kept in a separate file)
-├── TODO: reports.sql           # manager reports (if kept in a separate file)
-└── docs/schema-diagram.png     # schema diagram and the PDF report
+├── sample_data.sql
+├── sample_data.sql
+├── Integrity test.sql
+├── operations.sql             
+├── report.sql                  
+└── docs/schema-diagram.png 
 ```
 
 ## Tech
