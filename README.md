@@ -118,12 +118,14 @@ The last section of the script contains 11 tests. Each one must be **rejected**,
 ```
 . 
 ├── README.md
-├── sample_data.sql
-├── sample_data.sql
-├── Integrity test.sql
-├── operations.sql             
-├── report.sql                  
-└── EDR/schema_diagram.png 
+├── db/
+|    ├── sample_data.sql
+|    ├── sample_data.sql
+|    ├── Integrity test.sql
+|    ├── operations.sql             
+|    └── report.sql                  
+└── EDR/
+     └── schema_diagram.png 
 ```
 
 ## Tech
