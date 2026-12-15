@@ -22,9 +22,9 @@ SELECT e.employee_id, CONCAT(e.fname, ' ', e.lname) AS employee, e.role,
 FROM employees e
 LEFT JOIN employees m ON e.manager_id = m.employee_id;
 
--- Q4: Show all products and total units sold, including products that have never been sold (RIGHT JOIN).
+-- Q4: Show all products and total units sold in paid orders, including products never sold.
 SELECT p.product_id, p.name, COALESCE(SUM(oi.quantity), 0) AS total_units_sold
-FROM order_items oi
+FROM (order_items oi JOIN orders o ON o.order_id = oi.order_id AND o.status = 'paid')
 RIGHT JOIN products p ON oi.product_id = p.product_id
 GROUP BY p.product_id, p.name;
 
@@ -90,14 +90,14 @@ WHERE o.status = 'paid'
 GROUP BY sales_month
 ORDER BY sales_month;
 
--- Q12: What are the total units sold and revenue per product category?
+-- Q12: What are the total units sold and revenue per product category, counting only paid orders?
 SELECT cat.name AS category,
        COALESCE(SUM(oi.quantity), 0) AS units_sold,
        COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS revenue
 FROM categories cat
 LEFT JOIN products p ON cat.category_id = p.category_id
-LEFT JOIN order_items oi ON p.product_id = oi.product_id
-LEFT JOIN orders o ON oi.order_id = o.order_id AND o.status = 'paid'
+LEFT JOIN (order_items oi JOIN orders o ON o.order_id = oi.order_id AND o.status = 'paid')
+       ON p.product_id = oi.product_id
 GROUP BY cat.category_id, cat.name
 ORDER BY revenue DESC;
 
@@ -232,4 +232,50 @@ SELECT p.product_id, p.name, p.brand, p.price
 FROM products p
 WHERE NOT EXISTS (
     SELECT 1 FROM order_items oi WHERE oi.product_id = p.product_id
+);
+
+-- Q26: Classify every customer as Gold (60,000+), Silver (25,000+) or Bronze by total paid spending.
+SELECT c.customer_id, CONCAT(c.fname, ' ', c.lname) AS customer,
+       COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS total_spent,
+       CASE
+           WHEN COALESCE(SUM(oi.quantity * oi.unit_price), 0) >= 60000 THEN 'Gold'
+           WHEN COALESCE(SUM(oi.quantity * oi.unit_price), 0) >= 25000 THEN 'Silver'
+           ELSE 'Bronze'
+       END AS tier
+FROM customers c
+LEFT JOIN (orders o JOIN order_items oi ON oi.order_id = o.order_id AND o.status = 'paid')
+       ON o.customer_id = c.customer_id
+GROUP BY c.customer_id, customer
+ORDER BY total_spent DESC;
+
+-- Q27: Which products cost more than the average price of all products? (non-correlated subquery)
+SELECT product_id, name, price
+FROM products
+WHERE price > (SELECT AVG(price) FROM products)
+ORDER BY price DESC;
+
+-- Q28: Which customers bought something from the category with the most units sold in paid orders? (4 levels of nesting)
+SELECT c.customer_id, CONCAT(c.fname, ' ', c.lname) AS customer
+FROM customers c
+WHERE c.customer_id IN (
+    SELECT o.customer_id
+    FROM orders o
+    WHERE o.status = 'paid'
+      AND o.order_id IN (
+          SELECT oi.order_id
+          FROM order_items oi
+          WHERE oi.product_id IN (
+              SELECT p.product_id
+              FROM products p
+              WHERE p.category_id = (
+                  SELECT p2.category_id
+                  FROM order_items oi2
+                  JOIN orders o2 ON o2.order_id = oi2.order_id AND o2.status = 'paid'
+                  JOIN products p2 ON p2.product_id = oi2.product_id
+                  GROUP BY p2.category_id
+                  ORDER BY SUM(oi2.quantity) DESC
+                  LIMIT 1
+              )
+          )
+      )
 );
