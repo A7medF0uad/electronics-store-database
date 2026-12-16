@@ -15,7 +15,7 @@ The design enforces its own business rules with constraints, triggers, and a tra
 
 ## Schema
 
-<img src="EDR/schema_diagram.png" alt="Database Schema" width="1200">
+<img src="ERD/schema_diagram.png" alt="Database Schema" width="1200">
 
 ### Relationship types
 
