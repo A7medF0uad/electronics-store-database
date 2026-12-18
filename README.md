@@ -84,17 +84,6 @@ You can also open the script in MySQL Workbench and run it. It drops and recreat
 | loyalty_cards | 9 | repair_tickets | 12 |
 | products | 31 | | |
 
-## Placing a sale safely
-
-The stored procedure checks stock inside a transaction, adds the item at the current product price, and lowers the branch stock. If anything fails, it rolls everything back.
-
-```sql
--- adds 1 unit of product 10 to pending order 44 and lowers that branch's stock by 1
-CALL add_order_item(44, 10, 1);
-```
-
-It rejects unknown orders, orders that are not `pending`, and quantities above the branch's stock.
-
 ## Integrity tests
 
 The last section of the script contains 11 tests. Each one must be **rejected**, and each shows the data before the attempt. Because a script run stops at the first error, run them one at a time.
