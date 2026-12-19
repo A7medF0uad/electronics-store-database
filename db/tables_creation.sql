@@ -44,7 +44,7 @@ FOR EACH ROW
 BEGIN
     IF NEW.manager_id = NEW.employee_id THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'an employee cannot be there own manager';
+        SET MESSAGE_TEXT = 'an employee cannot be their own manager';
     END IF;
 END //
 DELIMITER ;
