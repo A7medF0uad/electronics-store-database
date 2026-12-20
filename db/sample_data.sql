@@ -341,16 +341,27 @@ INSERT INTO repair_tickets (ticket_id, customer_id, product_id, technician_id, i
 -- =========================================================
 -- Quick checks
 -- =========================================================
-SELECT 'branches' t, COUNT(*) n FROM branches UNION ALL
-SELECT 'categories', COUNT(*) FROM categories UNION ALL
-SELECT 'suppliers', COUNT(*) FROM suppliers UNION ALL
-SELECT 'employees', COUNT(*) FROM employees UNION ALL
-SELECT 'customers', COUNT(*) FROM customers UNION ALL
-SELECT 'loyalty_cards', COUNT(*) FROM loyalty_cards UNION ALL
+SELECT 'branches' t, COUNT(*) n FROM branches 
+UNION ALL
+SELECT 'categories', COUNT(*) FROM categories 
+UNION ALL
+SELECT 'suppliers', COUNT(*) FROM suppliers 
+UNION ALL
+SELECT 'employees', COUNT(*) FROM employees 
+UNION ALL
+SELECT 'customers', COUNT(*) FROM customers 
+UNION ALL
+SELECT 'loyalty_cards', COUNT(*) FROM loyalty_cards 
+UNION ALL
 SELECT 'products', COUNT(*) FROM products UNION ALL
-SELECT 'product_suppliers', COUNT(*) FROM product_suppliers UNION ALL
-SELECT 'branch_stock', COUNT(*) FROM branch_stock UNION ALL
-SELECT 'orders', COUNT(*) FROM orders UNION ALL
-SELECT 'order_items', COUNT(*) FROM order_items UNION ALL
-SELECT 'payments', COUNT(*) FROM payments UNION ALL
+SELECT 'product_suppliers', COUNT(*) FROM product_suppliers 
+UNION ALL
+SELECT 'branch_stock', COUNT(*) FROM branch_stock 
+UNION ALL
+SELECT 'orders', COUNT(*) FROM orders 
+UNION ALL
+SELECT 'order_items', COUNT(*) FROM order_items 
+UNION ALL
+SELECT 'payments', COUNT(*) FROM payments 
+UNION ALL
 SELECT 'repair_tickets', COUNT(*) FROM repair_tickets;
