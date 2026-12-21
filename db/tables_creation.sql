@@ -505,7 +505,6 @@ DELIMITER //
 -- =========================================================
 -- Procedures for electronicsDB
 -- =========================================================
-
 -- 1) Place an order (all-or-nothing: no stock -> everything is rolled back)
 CREATE PROCEDURE sp_place_order(
     IN  p_customer INT, IN p_cashier INT, IN p_branch INT,
