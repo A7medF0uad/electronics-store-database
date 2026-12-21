@@ -53,3 +53,49 @@ SELECT * FROM order_items WHERE order_id = 40;
 
 INSERT INTO order_items (order_id, product_id, quantity, unit_price)
 VALUES (40, 999, 1, 5000.00);
+
+-- =========================================================
+-- Procedures Testing
+-- =========================================================
+-- 1) place order: show stock before / after
+SELECT * FROM branch_stock WHERE branch_id = 1;
+CALL sp_place_order(1, 2, 1,  1, 2,  2, 1, @order_id);
+SELECT @order_id;
+SELECT * FROM orders WHERE order_id = @order_id;
+SELECT * FROM order_items WHERE order_id = @order_id;
+SELECT * FROM branch_stock WHERE branch_id = 1;
+
+-- 1b) fails midway (2nd item has no stock) -> everything undone
+CALL sp_place_order(2, 2, 1,  3, 1,  1, 99, @o);   -- ERROR
+SELECT COUNT(*) FROM orders;                        -- unchanged
+SELECT * FROM branch_stock WHERE branch_id = 1;     -- unchanged
+
+-- 2) pay in two parts: pending, then paid + loyalty points
+CALL sp_pay_order(@order_id, 1000, 'cash');
+SELECT order_id, status FROM orders WHERE order_id = @order_id;
+CALL sp_pay_order(@order_id, 1050, 'card');
+SELECT order_id, status FROM orders WHERE order_id = @order_id;
+SELECT customer_id, points FROM loyalty_cards;
+
+-- 3) cancel: stock comes back
+CALL sp_place_order(3, 2, 1,  3, 2, NULL, NULL, @o3);
+SELECT * FROM branch_stock WHERE branch_id = 1;
+CALL sp_cancel_order(@o3);
+SELECT * FROM branch_stock WHERE branch_id = 1;
+
+-- 4) repair ticket (in warranty -> fee 0)
+CALL sp_open_repair_ticket(1, 1, 3, 'screen cracked');
+
+-- 5) transfer stock, then a failing transfer (rolled back)
+CALL sp_transfer_stock(1, 2, 2, 4);
+CALL sp_transfer_stock(1, 2, 2, 500); -- ERROR
+SELECT * FROM branch_stock ORDER BY branch_id, product_id;
+
+-- 6) partial rollback: 2nd product (id 999) doesn't exist, 1st stays
+CALL sp_restock_branch(1, 3, 10, 999, 5);
+SELECT * FROM branch_stock ORDER BY branch_id, product_id;
+
+-- 7) update based on another query
+SELECT product_id, price FROM products;
+CALL sp_raise_prices_bestsellers(1, 10);
+SELECT product_id, price FROM products;

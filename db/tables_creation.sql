@@ -194,7 +194,7 @@ CREATE TABLE repair_tickets(
 )ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- =========================================================
--- Triggers for electronicsDB  (run AFTER tables_creation.sql)
+-- Triggers for electronicsDB
 -- =========================================================
 USE electronicsDB;
 DELIMITER //
@@ -495,6 +495,157 @@ BEGIN
     ELSEIF NEW.completed_date IS NOT NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'completed_date is only allowed on completed tickets';
     END IF;
+END //
+
+DELIMITER ;
+
+USE electronicsDB;
+DELIMITER //
+
+-- =========================================================
+-- Procedures for electronicsDB
+-- =========================================================
+
+-- 1) Place an order (all-or-nothing: no stock -> everything is rolled back)
+CREATE PROCEDURE sp_place_order(
+    IN  p_customer INT, IN p_cashier INT, IN p_branch INT,
+    IN  p_prod1 INT, IN p_qty1 INT,
+    IN  p_prod2 INT, IN p_qty2 INT,          -- p_prod2 may be NULL
+    OUT p_order_id INT)
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        SET p_order_id = NULL;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+    INSERT INTO orders(customer_id, cashier_id, branch_id) VALUES (p_customer, p_cashier, p_branch);
+    SET p_order_id = LAST_INSERT_ID();
+
+    INSERT INTO order_items(order_id, product_id, quantity, unit_price)
+    SELECT p_order_id, product_id, p_qty1, price FROM products WHERE product_id = p_prod1;
+
+    IF p_prod2 IS NOT NULL THEN
+        INSERT INTO order_items(order_id, product_id, quantity, unit_price)
+        SELECT p_order_id, product_id, p_qty2, price FROM products WHERE product_id = p_prod2;
+    END IF;
+    COMMIT;   -- triggers already deducted the stock
+END //
+
+-- 2) Pay an order (trigger flips the order to 'paid' and adds loyalty points when fully paid)
+CREATE PROCEDURE sp_pay_order(IN p_order INT, IN p_amount DECIMAL(10,2), IN p_method VARCHAR(20))
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    START TRANSACTION;
+    INSERT INTO payments(order_id, amount, method) VALUES (p_order, p_amount, p_method);
+    COMMIT;
+END //
+
+-- 3) Cancel an order (trigger restores stock and reverses points)
+CREATE PROCEDURE sp_cancel_order(IN p_order INT)
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    START TRANSACTION;
+    IF NOT EXISTS (SELECT 1 FROM orders WHERE order_id = p_order) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'order not found';
+    END IF;
+    UPDATE orders SET status = 'cancelled' WHERE order_id = p_order;
+    COMMIT;
+END //
+
+-- 4) Open a repair ticket (trigger makes it free when the warranty is valid)
+CREATE PROCEDURE sp_open_repair_ticket(
+    IN p_customer INT, IN p_product INT, IN p_technician INT, IN p_issue VARCHAR(150))
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    START TRANSACTION;
+    INSERT INTO repair_tickets(customer_id, product_id, technician_id, issue_description)
+    VALUES (p_customer, p_product, p_technician, p_issue);
+    COMMIT;
+    SELECT * FROM repair_tickets WHERE ticket_id = LAST_INSERT_ID();
+END //
+
+-- 5) Transfer stock between branches (not enough stock -> full rollback)
+CREATE PROCEDURE sp_transfer_stock(IN p_from INT, IN p_to INT, IN p_product INT, IN p_qty INT)
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    START TRANSACTION;
+    UPDATE branch_stock SET quantity = quantity - p_qty
+    WHERE branch_id = p_from AND product_id = p_product;          -- CHECK (quantity >= 0) fails if short
+    IF ROW_COUNT() = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'source branch does not stock this product';
+    END IF;
+    INSERT INTO branch_stock(branch_id, product_id, quantity) VALUES (p_to, p_product, p_qty)
+    ON DUPLICATE KEY UPDATE quantity = quantity + p_qty;
+    COMMIT;
+END //
+
+-- 6) Restock a branch with two products: if the 2nd fails, ONLY the 2nd is undone (SAVEPOINT)
+CREATE PROCEDURE sp_restock_branch(
+    IN p_branch INT, IN p_prod1 INT, IN p_qty1 INT, IN p_prod2 INT, IN p_qty2 INT)
+BEGIN
+    DECLARE v_failed TINYINT DEFAULT 0;
+    DECLARE CONTINUE HANDLER FOR SQLEXCEPTION SET v_failed = 1;
+
+    START TRANSACTION;
+    INSERT INTO branch_stock(branch_id, product_id, quantity) VALUES (p_branch, p_prod1, p_qty1)
+    ON DUPLICATE KEY UPDATE quantity = quantity + p_qty1;
+    IF v_failed = 1 THEN
+        ROLLBACK;
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'first product failed: nothing was restocked';
+    END IF;
+
+    SAVEPOINT second_item;
+    INSERT INTO branch_stock(branch_id, product_id, quantity) VALUES (p_branch, p_prod2, p_qty2)
+    ON DUPLICATE KEY UPDATE quantity = quantity + p_qty2;
+    IF v_failed = 1 THEN
+        ROLLBACK TO SAVEPOINT second_item;
+        SELECT 'second product failed and was undone; first product kept' AS result;
+    ELSE
+        SELECT 'both products restocked' AS result;
+    END IF;
+    COMMIT;
+END //
+
+-- 7) Update rows based on another query: raise the price of best sellers
+CREATE PROCEDURE sp_raise_prices_bestsellers(IN p_min_units INT, IN p_percent DECIMAL(5,2))
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    START TRANSACTION;
+    UPDATE products
+    SET price = ROUND(price * (1 + p_percent / 100))
+    WHERE product_id IN (
+        SELECT oi.product_id
+        FROM order_items oi
+        JOIN orders o ON o.order_id = oi.order_id
+        WHERE o.status = 'paid'
+        GROUP BY oi.product_id
+        HAVING SUM(oi.quantity) > p_min_units
+    );
+    SELECT ROW_COUNT() AS products_updated;
+    COMMIT;
 END //
 
 DELIMITER ;
