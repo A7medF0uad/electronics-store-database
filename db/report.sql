@@ -82,7 +82,7 @@ HAVING COUNT(o.order_id) > 3;
 
 -- Q11: What is the total revenue per month from paid orders?
 SELECT DATE_FORMAT(o.order_date, '%Y-%m') AS sales_month,
-       COUNT(DISTINCT o.order_id) AS total_orders,
+       COUNT(o.order_id) AS total_orders,
        SUM(oi.quantity * oi.unit_price) AS monthly_revenue
 FROM orders o
 JOIN order_items oi ON o.order_id = oi.order_id
@@ -103,7 +103,7 @@ ORDER BY revenue DESC;
 
 -- Q13: How many orders and total sales did each branch achieve?
 SELECT b.name AS branch,
-       COUNT(DISTINCT o.order_id) AS total_orders,
+       COUNT(o.order_id) AS total_orders,
        COALESCE(SUM(CASE WHEN o.status = 'paid' THEN oi.quantity * oi.unit_price ELSE 0 END), 0) AS paid_revenue
 FROM branches b
 LEFT JOIN orders o ON b.branch_id = o.branch_id
@@ -228,10 +228,10 @@ LEFT JOIN orders o ON c.customer_id = o.customer_id
 WHERE o.order_id IS NULL;
 
 -- Q25: Which products have never been sold in any order? (NOT EXISTS)
-SELECT p.product_id, p.name, p.brand, p.price
+SELECT p.product_id, p.name, p.price
 FROM products p
 WHERE NOT EXISTS (
-    SELECT 1 FROM order_items oi WHERE oi.product_id = p.product_id
+    SELECT oi.product_id FROM order_items oi WHERE oi.product_id = p.product_id
 );
 
 -- Q26: Classify every customer as Gold (60,000+), Silver (25,000+) or Bronze by total paid spending.
